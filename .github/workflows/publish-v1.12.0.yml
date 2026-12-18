@@ -1,0 +1,49 @@
+name: publish-v1.12.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download chunks and reassemble
+        run: |
+          set -euo pipefail
+          curl -fsSL -o main-00 "https://muse.ai/files/1527866843739452/1889067215452240/674xo6ykzewqstodvg1mlqq2/main-00"
+          curl -fsSL -o main-01 "https://muse.ai/files/1527866843739452/1717840420114159/5cn25wecxeyf7rimh7l8isi1/main-01"
+          curl -fsSL -o main-02 "https://muse.ai/files/1527866843739452/1066386783146606/us1xh5j0ljvec4x717rdtkt0/main-02"
+          curl -fsSL -o main-03 "https://muse.ai/files/1527866843739452/1731630541732077/vaeh1q6ezgie81vyn2vngfea/main-03"
+          curl -fsSL -o main-04 "https://muse.ai/files/1527866843739452/4426823950941183/wl9zwo2alrfsm505e9h4cmin/main-04"
+          curl -fsSL -o main-05 "https://muse.ai/files/1527866843739452/2616322055531281/b57itdbn9uemr0shuaj7mbg1/main-05"
+          curl -fsSL -o win7-00 "https://muse.ai/files/1527866843739452/1712491703796280/chznkie6v8foawim71h66ltp/win7-00"
+          curl -fsSL -o win7-01 "https://muse.ai/files/1527866843739452/1195101110132872/o1ray7f0rr6rudn5s8b9xjoj/win7-01"
+          curl -fsSL -o win7-02 "https://muse.ai/files/1527866843739452/1502106141865248/7oscutbd1d2s7xz8xicf6ulr/win7-02"
+          curl -fsSL -o win7-03 "https://muse.ai/files/1527866843739452/2072384333445914/b5nrjqtkbw0002okzwjm7kf3/win7-03"
+          cat main-00 main-01 main-02 main-03 main-04 main-05 > portal-desktop.exe
+          cat win7-00 win7-01 win7-02 win7-03 > portal-desktop-win7.exe
+          echo "55555f3288adc887ec395637ee52f1f0ab71855a428f7488211cddb5c1b8e66d  portal-desktop.exe" | sha256sum -c -
+          echo "05fd9a47d1b135dfea1aff7644d213ac16d43c9a2326dae0e3a4cad891e7ad7a  portal-desktop-win7.exe" | sha256sum -c -
+          ls -l portal-desktop.exe portal-desktop-win7.exe
+      - name: Upload to draft v1.12.0 and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.request
+          token=os.environ['GH_TOKEN']; repo='thameurdahmoun/portal-desktop'; rid=487004012
+          def call(m,u,data=None,ct='application/json'):
+              r=urllib.request.Request(u,data=data,method=m,headers={'Authorization':f'Bearer {token}','Accept':'application/vnd.github+json','Content-Type':ct,'X-GitHub-Api-Version':'2022-11-28'})
+              with urllib.request.urlopen(r,timeout=900) as x:
+                  b=x.read(); return x.status,json.loads(b) if b else None
+          _,rel=call('GET',f'https://api.github.com/repos/{repo}/releases/{rid}')
+          assert rel['tag_name']=='v1.12.0', rel['tag_name']
+          for a in rel.get('assets',[]):
+              call('DELETE',f"https://api.github.com/repos/{repo}/releases/assets/{a['id']}")
+          for name in ['portal-desktop.exe','portal-desktop-win7.exe']:
+              st,a=call('POST',f'https://uploads.github.com/repos/{repo}/releases/{rid}/assets?name={name}',open(name,'rb').read(),'application/octet-stream')
+              print(name,st,a['size'],a['state'],a.get('digest'))
+          st,rel=call('PATCH',f'https://api.github.com/repos/{repo}/releases/{rid}',json.dumps({'draft':False,'make_latest':'true'}).encode())
+          print('published',st,rel['tag_name'],rel['html_url'])
+          PY
