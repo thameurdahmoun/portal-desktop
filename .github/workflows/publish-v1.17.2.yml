@@ -1,0 +1,47 @@
+name: Publish portal-desktop v1.17.2 (temporary)
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-v1.17.2.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download chunks and reassemble
+        run: |
+          set -euo pipefail
+          mkdir -p parts out
+          # PARENT: upload each file in release-v1.17.2/parts/ to
+          # Muse storage; URLs below filled 2026-12-28, expire
+          # 2026-12-30 ~19:47 UTC.
+          # Do NOT put any token in this file.
+          curl -fL -o parts/portal-desktop.exe.part00 "https://muse.ai/files/1527866843739452/1185615464224657/nncgxwg2nbqlu2ocp1gb380h/portal-desktop.exe.part00"
+          curl -fL -o parts/portal-desktop.exe.part01 "https://muse.ai/files/1527866843739452/1663976851521465/tkagnc3jo8oczqopglux5jvx/portal-desktop.exe.part01"
+          curl -fL -o parts/portal-desktop.exe.part02 "https://muse.ai/files/1527866843739452/1204894208917791/ceva0deyb71g3glwa6ntw73h/portal-desktop.exe.part02"
+          curl -fL -o parts/portal-desktop.exe.part03 "https://muse.ai/files/1527866843739452/2178340119720936/27dric2ru1muxipoavafp0vu/portal-desktop.exe.part03"
+          curl -fL -o parts/portal-desktop.exe.part04 "https://muse.ai/files/1527866843739452/1093827757069389/6f7unccagmcuvthoffhu1iht/portal-desktop.exe.part04"
+          curl -fL -o parts/portal-desktop.exe.part05 "https://muse.ai/files/1527866843739452/1870601360897214/qglaeuhja2mz21zct1mytxd7/portal-desktop.exe.part05"
+          curl -fL -o parts/portal-desktop-win7.exe.part00 "https://muse.ai/files/1527866843739452/1178393248337499/9rev3arlfuqp68mcgznx9tmt/portal-desktop-win7.exe.part00"
+          curl -fL -o parts/portal-desktop-win7.exe.part01 "https://muse.ai/files/1527866843739452/1514610176662292/kcav9dlwecebno4f3ff50sr9/portal-desktop-win7.exe.part01"
+          curl -fL -o parts/portal-desktop-win7.exe.part02 "https://muse.ai/files/1527866843739452/1739601981074410/ukr8wg4ogk0owxm8vcyyo8ne/portal-desktop-win7.exe.part02"
+          curl -fL -o parts/portal-desktop-win7.exe.part03 "https://muse.ai/files/1527866843739452/1683479653793044/nosfzaqju3tr08ojgrongv8j/portal-desktop-win7.exe.part03"
+          cat parts/portal-desktop.exe.part00 parts/portal-desktop.exe.part01 parts/portal-desktop.exe.part02 parts/portal-desktop.exe.part03 parts/portal-desktop.exe.part04 parts/portal-desktop.exe.part05 > out/portal-desktop.exe
+          cat parts/portal-desktop-win7.exe.part00 parts/portal-desktop-win7.exe.part01 parts/portal-desktop-win7.exe.part02 parts/portal-desktop-win7.exe.part03 > out/portal-desktop-win7.exe
+          echo "b56421c2485949e80c93f13ba1d0cb8340047402500537fe30a3993718893c51  out/portal-desktop.exe" | sha256sum -c -
+          echo "6014be4f414cc72292b0157f5fc695b9796a727d30e0dd9a41449419f973e8c1  out/portal-desktop-win7.exe" | sha256sum -c -
+          ls -la out
+      - name: Upload to release v1.17.2 and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # PARENT: create the draft release v1.17.2 in the public
+          # repo first (with RELEASE_NOTES.md); this step only
+          # uploads the exes and publishes it. Afterwards delete
+          # this workflow file and the older release/tag so only
+          # the newest remains.
+          gh release upload v1.17.2 out/portal-desktop.exe out/portal-desktop-win7.exe --clobber --repo thameurdahmoun/portal-desktop
+          gh release edit v1.17.2 --draft=false --latest --repo thameurdahmoun/portal-desktop
