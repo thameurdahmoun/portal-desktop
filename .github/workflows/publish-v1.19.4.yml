@@ -1,0 +1,52 @@
+name: publish-v1.19.4
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download, verify, upload and publish v1.19.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base=https://muse.ai/files/1527866843739452
+          get() { curl -fL --retry 3 -o "$3" "$base/$1/$2/$3"; }
+          get 2465635294248556 zz9ue8itvfd3375ylszf5m7t portal-desktop-setup.exe.part01
+          get 4196960500597827 yqd5c4qpv97pmxhk0vvu1n55 portal-desktop-setup.exe.part02
+          get 1760773325382674 23h6uw545beq7nbz5rhssboj portal-desktop-setup.exe.part03
+          get 1727493212310219 x0cx5upc1pn14gp9lwoeprcw portal-desktop-setup.exe.part04
+          get 1828833785081184 5c2xtvkwzhor3q0zc1arnmzy portal-desktop-setup.exe.part05
+          get 1131628763228300 0k7a7xyzc22yv53vwjqjmxrb portal-desktop-setup.exe.part06
+          get 1182919391296167 8l85tuvlcmkdf0t4spsix3ic portal-desktop-win7-setup.exe.part01
+          get 4593283754271866 67xvid6c8rcq7fv3n9lvrhks portal-desktop-win7-setup.exe.part02
+          get 1724606495867689 0e5se867ke1e87f7yz9ea8zh portal-desktop-win7-setup.exe.part03
+          get 30516776144676611 4mj4o3q59cyalipuks9u7xxp portal-desktop-win7-setup.exe.part04
+          get 1167272035932965 yvopjk673zeq38qak4bvld1w portal-desktop-win7.exe.part01
+          get 1989569022414595 v5mvz8ms67mno50r80d8nydd portal-desktop-win7.exe.part02
+          get 4247171048749649 f9xp2asjk9vrxmfm5lfzbrwp portal-desktop-win7.exe.part03
+          get 1093326137126283 ah947lb5xepsz7j1w99i3ujt portal-desktop-win7.exe.part04
+          get 2935599010147757 fqhrtglpz04hz6i7us8ag0yp portal-desktop.exe.part01
+          get 1700920994909018 1zud7sozt3y91tpuna9wm8k0 portal-desktop.exe.part02
+          get 1501610245421087 dvpawcb6ep9ari226s7gz0cb portal-desktop.exe.part03
+          get 1779381210273096 i1dvy60hnodmu4rbqowy9pvx portal-desktop.exe.part04
+          get 1715428993403069 6hlinjwjp2q3a44phq1oivlo portal-desktop.exe.part05
+          get 3674762206064216 m1vak7liffhow3dka9a18rue portal-desktop.exe.part06
+          cat portal-desktop-setup.exe.part* > portal-desktop-setup.exe
+          cat portal-desktop-win7-setup.exe.part* > portal-desktop-win7-setup.exe
+          cat portal-desktop-win7.exe.part* > portal-desktop-win7.exe
+          cat portal-desktop.exe.part* > portal-desktop.exe
+          echo '0732ae742d55db09bb846a0adbf1761d8b15e6b78cf503330502fd488bd486b7  portal-desktop.exe' | sha256sum -c -
+          echo '7a6506e7af03fe57f55a78078ffd815966c6f251e08d4189c22d22518712e58b  portal-desktop-setup.exe' | sha256sum -c -
+          echo '472c41a3c6a4861130381c81cbd4620435ea4706dc057d01785877be803717e1  portal-desktop-win7.exe' | sha256sum -c -
+          echo 'bf05c089667f03d166c45f990059c43ec48489f5a95260a7ae53c82ab598fdad  portal-desktop-win7-setup.exe' | sha256sum -c -
+          ls -lh portal-desktop.exe portal-desktop-setup.exe portal-desktop-win7.exe portal-desktop-win7-setup.exe
+          id=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '.[] | select(.tag_name=="v1.19.4") | .id' | head -n1)
+          test -n "$id"
+          echo "Release ID: $id"
+          for f in portal-desktop.exe portal-desktop-setup.exe portal-desktop-win7.exe portal-desktop-win7-setup.exe; do
+            curl -fL -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' --data-binary "@$f" "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=$f"
+            echo
+          done
+          gh api --method PATCH "repos/${{ github.repository }}/releases/$id" -F draft=false -f make_latest=true --jq '{tag_name,draft,assets:[.assets[].name]}'
