@@ -1,0 +1,60 @@
+name: publish-v1.19.3
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-v1.19.3.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download, assemble and verify assets
+        run: |
+          set -euo pipefail
+          mkdir -p out parts
+          dl() {
+            base="https://muse.ai/files/1527866843739452/$1"
+            nn=$(printf '%02d' "$3")
+            mm=$(printf '%02d' $(($3 - 1)))
+            curl -fsSL --retry 3 "$base/$2.part$nn" -o "$4" || curl -fsSL --retry 3 "$base/$2.part$mm" -o "$4"
+            ls -l "$4"
+          }
+          dl 1203466758821348/t25ljkf8tjt37qt5asksu48q portal-desktop-setup.exe 1 parts/setup-01
+          dl 1548859737110294/8h9207p15zo3t4qrc61wtkps portal-desktop-setup.exe 2 parts/setup-02
+          dl 1229469329641256/275a6lt05zfj75qs15yp2opg portal-desktop-setup.exe 3 parts/setup-03
+          dl 4275915915877301/rca8xvtjyy4u9uxekavo7jdt portal-desktop-setup.exe 4 parts/setup-04
+          dl 1945637663306842/3gvy4c4lot2w15v4m8pe8p81 portal-desktop-setup.exe 5 parts/setup-05
+          dl 2716850375436732/gsl4h9qw26w4xd0zn53i5dhz portal-desktop-setup.exe 6 parts/setup-06
+          dl 2233863917312698/umvpmkc9ysbo0tw6gnvphc1q portal-desktop-win7-setup.exe 1 parts/win7setup-01
+          dl 2274289300137083/fggotbb4e1127wo9fanz6hj6 portal-desktop-win7-setup.exe 2 parts/win7setup-02
+          dl 1857307985415831/y36mlqmssa0zzj8pdnhc6q8w portal-desktop-win7-setup.exe 3 parts/win7setup-03
+          dl 29801554022835064/8fu1f5vxpzo3psmepu9lwueg portal-desktop-win7-setup.exe 4 parts/win7setup-04
+          dl 4118766301760329/letj6hnhbhbznekr0qehsa8n portal-desktop-win7.exe 1 parts/win7-01
+          dl 4830274503961347/3tqri7fw7tfl7u4vmdpf4rcu portal-desktop-win7.exe 2 parts/win7-02
+          dl 3024225607944469/qa87ttyb55p30h8quqlre2gh portal-desktop-win7.exe 3 parts/win7-03
+          dl 1604820961404453/22hi02e5jlzhcltubdd6w0q8 portal-desktop-win7.exe 4 parts/win7-04
+          dl 3783114221856391/hf964jegqcvf5iwvfpt7ne30 portal-desktop.exe 1 parts/exe-01
+          dl 1850136836266955/r79rexfeg9vst48s60md8xfh portal-desktop.exe 2 parts/exe-02
+          dl 2041131536553900/ew4ttmgmjrehzru8wfcguyub portal-desktop.exe 3 parts/exe-03
+          dl 2762120130871563/y10i3zheaazpb6851nmrqyga portal-desktop.exe 4 parts/exe-04
+          dl 2243649009695187/xtb3guu6vzeuj8gu0lo51wt6 portal-desktop.exe 5 parts/exe-05
+          dl 1769237181294731/2v71pnsizwdpuedn24yrzg4d portal-desktop.exe 6 parts/exe-06
+          cat parts/setup-01 parts/setup-02 parts/setup-03 parts/setup-04 parts/setup-05 parts/setup-06 > out/portal-desktop-setup.exe
+          cat parts/win7setup-01 parts/win7setup-02 parts/win7setup-03 parts/win7setup-04 > out/portal-desktop-win7-setup.exe
+          cat parts/win7-01 parts/win7-02 parts/win7-03 parts/win7-04 > out/portal-desktop-win7.exe
+          cat parts/exe-01 parts/exe-02 parts/exe-03 parts/exe-04 parts/exe-05 parts/exe-06 > out/portal-desktop.exe
+          echo "57d5eae1fb95e5a4ae3a64e42ae24199820afc96f6791768cd219b12523c0698  out/portal-desktop-setup.exe" | sha256sum -c -
+          echo "8d45f8990ae0837d7db7340322d924f18531dc6b022a6c5e67d16d63b6b6d754  out/portal-desktop-win7-setup.exe" | sha256sum -c -
+          echo "e786b55aa27f1ba6a0dd677bd6c0ee47290f59d3729658289b67e2b4c91a71e3  out/portal-desktop-win7.exe" | sha256sum -c -
+          echo "44b83eed6b93b06c9a18f832773a8f7a24bbb3de290d805db8abdd058781ff6e  out/portal-desktop.exe" | sha256sum -c -
+          ls -lh out
+      - name: Upload assets and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v1.19.3 out/portal-desktop-setup.exe out/portal-desktop-win7-setup.exe out/portal-desktop-win7.exe out/portal-desktop.exe --repo "${{ github.repository }}" --clobber
+          gh release edit v1.19.3 --repo "${{ github.repository }}" --draft=false --latest
+          gh release view v1.19.3 --repo "${{ github.repository }}"
